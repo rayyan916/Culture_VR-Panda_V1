@@ -1,0 +1,1920 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>中華文化國民教育 AI VR 體驗｜熊貓 × 秦朝兵馬俑</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --primary: #a3e635;
+      --primary-dark: #65a30d;
+      --purple: #7c3aed;
+      --gold: #f59e0b;
+      --bg-glass: rgba(15, 23, 42, 0.78);
+      --border-glass: rgba(255, 255, 255, 0.18);
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090d16;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      color: var(--text-main);
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* 3D Projected Hotspots Layer */
+    #hotspots-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px 6px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid var(--primary);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px rgba(163, 230, 53, 0.45);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .hotspot-pin.qin-theme {
+      border-color: var(--gold);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5), 0 0 12px rgba(245, 158, 11, 0.5);
+    }
+
+    .hotspot-pin.visited {
+      border-color: #38bdf8;
+      opacity: 0.92;
+    }
+
+    .hotspot-pin:active {
+      transform: translate(-50%, -50%) scale(0.92);
+    }
+
+    .hotspot-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      position: relative;
+    }
+
+    .hotspot-pin.qin-theme .hotspot-dot {
+      background: var(--gold);
+    }
+
+    .hotspot-pin.visited .hotspot-dot {
+      background: #38bdf8;
+    }
+
+    .hotspot-dot::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      opacity: 0.6;
+      animation: pulse-ring 1.8s infinite;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.9); opacity: 0.8; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+
+    /* Top HUD */
+    .top-hud {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .top-hud > * {
+      pointer-events: auto;
+    }
+
+    .brand-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      padding: 8px 14px;
+      border-radius: 16px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #a3e635, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .progress-pill {
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 3px 9px;
+      border-radius: 999px;
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    .scene-switcher {
+      display: flex;
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .scene-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .scene-btn.active-panda {
+      background: linear-gradient(135deg, #22c55e, #65a30d);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(34, 197, 94, 0.4);
+    }
+
+    .scene-btn.active-qin {
+      background: linear-gradient(135deg, #d97706, #9333ea);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(217, 119, 6, 0.4);
+    }
+
+    .tool-bar {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--border-glass);
+      background: var(--bg-glass);
+      color: #fff;
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: all 0.18s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn.active {
+      background: var(--purple);
+      border-color: #c4b5fd;
+    }
+
+    /* Bottom Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .bottom-dock > * {
+      pointer-events: auto;
+    }
+
+    .hint-chip {
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #e2e8f0;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .dock-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .action-fab {
+      border: none;
+      border-radius: 16px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s;
+    }
+
+    .action-fab:active {
+      transform: scale(0.95);
+    }
+
+    .fab-ai {
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+    }
+
+    .fab-quiz {
+      background: linear-gradient(135deg, #a3e635, #16a34a);
+      color: #052e16;
+    }
+
+    /* Info Modal (Hotspot Details) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .info-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 84vh;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      animation: popUp 0.22s ease-out;
+    }
+
+    @keyframes popUp {
+      from { transform: translateY(18px) scale(0.96); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(163, 230, 53, 0.2);
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+
+    .card-tag.qin {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fbbf24;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+
+    .close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .card-body {
+      font-size: 15px;
+      line-height: 1.7;
+      color: #e2e8f0;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .fact-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border-left: 4px solid var(--primary);
+      font-size: 13.5px;
+      color: #cbd5e1;
+    }
+
+    .fact-box.qin {
+      border-left-color: var(--gold);
+    }
+
+    .card-footer {
+      margin-top: 16px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .speak-btn {
+      flex: 1;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .ask-ai-inline {
+      flex: 1;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* AI Guide Drawer */
+    .ai-drawer {
+      position: fixed;
+      right: 12px;
+      bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+      width: min(380px, calc(100vw - 24px));
+      height: min(460px, 64vh);
+      z-index: 35;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(167, 139, 250, 0.4);
+      border-radius: 22px;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .ai-drawer.open {
+      display: flex;
+    }
+
+    .ai-header {
+      padding: 12px 16px;
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.45), rgba(37, 99, 235, 0.4));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .ai-persona {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .ai-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .msg {
+      max-width: 88%;
+      padding: 10px 13px;
+      border-radius: 16px;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.1);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .quick-chips {
+      display: flex;
+      gap: 6px;
+      padding: 6px 12px;
+      overflow-x: auto;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .chip {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .ai-input-row {
+      display: flex;
+      gap: 6px;
+      padding: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(2, 6, 23, 0.5);
+    }
+
+    .ai-input {
+      flex: 1;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .ai-send {
+      border: none;
+      border-radius: 12px;
+      padding: 0 14px;
+      background: var(--primary);
+      color: #052e16;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Quiz Modal */
+    .quiz-option {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      margin-top: 8px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .quiz-option.correct {
+      background: rgba(34, 197, 94, 0.35);
+      border-color: #4ade80;
+    }
+
+    .quiz-option.wrong {
+      background: rgba(239, 68, 68, 0.35);
+      border-color: #f87171;
+    }
+
+    /* Welcome Splash */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 20% 20%, #3b0764 0%, #0f172a 55%, #052e16 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .splash-card {
+      max-width: 460px;
+      width: 100%;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(163, 230, 53, 0.45);
+      border-radius: 28px;
+      padding: 28px 22px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .splash-badge {
+      display: inline-block;
+      background: rgba(163, 230, 53, 0.18);
+      color: var(--primary);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    .splash-card h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      line-height: 1.25;
+      color: #fff;
+    }
+
+    .splash-card h1 span {
+      color: var(--primary);
+    }
+
+    .splash-desc {
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .splash-features {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13.5px;
+      line-height: 1.8;
+    }
+
+    .start-btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 14px 20px;
+      font-size: 16px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #a3e635, #22c55e);
+      color: #052e16;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(163, 230, 53, 0.4);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--primary);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Stereo VR divider */
+    #vr-divider {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.4);
+      z-index: 15;
+      display: none;
+      pointer-events: none;
+    }
+
+    @media (max-width: 640px) {
+      .brand-title { font-size: 12.5px; }
+      .hint-chip { display: none; }
+      .icon-btn span.btn-label { display: none; }
+      .scene-btn { padding: 6px 10px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Welcome Splash (Unlocks iOS Audio & Introduces Controls) -->
+  <div id="splash-screen">
+    <div class="splash-card">
+      <div class="splash-badge">中華文化 × 國民教育 AI VR 體驗</div>
+      <h1>從國寶到兵馬俑<br><span>「觸」手可及！</span></h1>
+      <p class="splash-desc">專為 iPad 與手機設計的 3D 沉浸式網頁元宇宙，立即展開四川熊貓竹林與秦朝兵馬俑坑探索之旅。</p>
+      <div class="splash-features">
+        ✅ <b>單指拖曳 / 陀螺儀體感</b>：360° 環視 3D 場景<br>
+        ✅ <b>點擊熊貓、將軍俑與熱點</b>：觸發互動動畫與知識卡<br>
+        ✅ <b>AI 元宇宙導賞員 + 粵語/普通話語音</b>：即時互動答問<br>
+        ✅ <b>雙眼 VR 模式</b>：支援平價 Cardboard VR 眼鏡
+      </div>
+      <button class="start-btn" id="start-experience-btn">🚀 開始沉浸式 VR 體驗</button>
+    </div>
+  </div>
+
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+  <div id="vr-divider"></div>
+
+  <!-- 3D Projected Hotspots -->
+  <div id="hotspots-layer"></div>
+
+  <!-- Top HUD -->
+  <div class="top-hud">
+    <div class="brand-badge">
+      <span class="brand-title">中華文化 AI VR</span>
+      <span class="progress-pill" id="progress-pill">探索 0/8</span>
+    </div>
+
+    <div class="scene-switcher">
+      <button class="scene-btn active-panda" id="btn-scene-panda">🐼 熊貓竹林</button>
+      <button class="scene-btn" id="btn-scene-qin">⚔️ 秦朝兵馬俑</button>
+    </div>
+
+    <div class="tool-bar">
+      <button class="icon-btn" id="btn-gyro" title="陀螺儀體感">📱 <span class="btn-label">體感</span></button>
+      <button class="icon-btn" id="btn-stereo" title="雙眼 VR 模式">🥽 <span class="btn-label">VR眼鏡</span></button>
+      <button class="icon-btn" id="btn-lang" title="切換語音語言">🔊 <span class="btn-label" id="lang-label">粵語</span></button>
+      <button class="icon-btn" id="btn-fullscreen" title="全螢幕">⛶</button>
+    </div>
+  </div>
+
+  <!-- Bottom Dock -->
+  <div class="bottom-dock">
+    <div class="hint-chip" id="hint-chip">💡 拖曳畫面環視四周・直接點擊 3D 熊貓或發光熱點互動</div>
+    <div class="dock-actions">
+      <button class="action-fab fab-ai" id="btn-open-ai">🤖 AI 導賞員</button>
+      <button class="action-fab fab-quiz" id="btn-open-quiz">🏆 文化挑戰</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast">提示訊息</div>
+
+  <!-- Hotspot Detail Modal -->
+  <div class="modal-backdrop" id="info-modal">
+    <div class="info-card">
+      <div class="card-header">
+        <div>
+          <span class="card-tag" id="modal-tag">熊貓主題</span>
+          <h2 class="card-title" id="modal-title">標題</h2>
+        </div>
+        <button class="close-btn" id="close-info-modal">✕</button>
+      </div>
+      <div class="card-body" id="modal-body"></div>
+      <div class="fact-box" id="modal-fact"></div>
+      <div class="card-footer">
+        <button class="speak-btn" id="btn-speak-card">🔊 語音朗讀導覽</button>
+        <button class="ask-ai-inline" id="btn-ask-ai-topic">🤖 向 AI 深入發問</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiz Modal -->
+  <div class="modal-backdrop" id="quiz-modal">
+    <div class="info-card">
+      <div class="card-header">
+        <div>
+          <span class="card-tag">國民教育小測驗</span>
+          <h2 class="card-title" id="quiz-title">中華文化探索挑戰</h2>
+        </div>
+        <button class="close-btn" id="close-quiz-modal">✕</button>
+      </div>
+      <div id="quiz-content"></div>
+    </div>
+  </div>
+
+  <!-- AI Guide Drawer -->
+  <div class="ai-drawer" id="ai-drawer">
+    <div class="ai-header">
+      <div class="ai-persona" id="ai-persona-title">🐼 四川熊貓保育員 AI</div>
+      <button class="close-btn" id="close-ai-drawer">✕</button>
+    </div>
+    <div class="ai-messages" id="ai-messages"></div>
+    <div class="quick-chips" id="quick-chips"></div>
+    <div class="ai-input-row">
+      <input type="text" class="ai-input" id="ai-input" placeholder="輸入問題（例如：點解熊貓只食竹？）" />
+      <button class="ai-send" id="ai-send">發送</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 教學內容資料庫（熊貓主題 + 秦朝兵馬俑主題）
+    // =========================================================================
+    const SCENE_DATA = {
+      panda: {
+        name: "熊貓竹林",
+        hint: "💡 拖曳環視四川竹林・點擊 3D 大熊貓看牠揮手吃竹，或點擊熱點學習！",
+        persona: "🐼 四川熊貓保育員 AI",
+        welcomeMsg: "你好！我係四川大熊貓國家公園嘅 AI 保育員。你可以問我關於大熊貓嘅飲食、偽拇指、保育成就或者「熊貓外交」㗎！",
+        quickQuestions: ["點解熊貓只食竹？", "大熊貓有幾多隻手指？", "大熊貓仲係瀕危物種嗎？", "咩係熊貓外交？"],
+        hotspots: [
+          {
+            id: "panda_body",
+            icon: "🐼",
+            label: "國寶大熊貓",
+            pos: [0, 2.3, -4.5],
+            tag: "熊貓主題｜生物特徵",
+            title: "活化石：大熊貓的神奇構造",
+            body: "大熊貓在地球上已生存超過 800 萬年，被譽為「活化石」和中國國寶。牠們黑白相間的毛色並非為了可愛，而是絕佳的天然偽裝——白色助牠們在雪地中隱身，黑色則融入陰暗的竹林深處。",
+            fact: "🌟 趣味冷知識：大熊貓其實有「第六隻手指」（由腕骨演化而成的偽拇指），讓牠們可以像人類一樣靈巧地抓緊竹竿進食！",
+            aiPrompt: "大熊貓有幾多隻手指？"
+          },
+          {
+            id: "panda_bamboo",
+            icon: "🎋",
+            label: "四川竹林生態",
+            pos: [-5.2, 2.4, -2.5],
+            tag: "熊貓主題｜自然棲息地",
+            title: "一日吃 14 小時的竹林美食家",
+            body: "野生大熊貓主要棲息在中國四川、陝西及甘肅的高山竹林中。雖然大熊貓屬於食肉目動物，但超過 99% 的食物都是箭竹等竹類。由於竹子熱量低，成年大熊貓每天需要吃掉 12 至 38 公斤竹子，醒著的大部分時間都在吃東西。",
+            fact: "🌿 生態意義：保護大熊貓的同時，亦連帶保護了同一棲息地的金絲猴、小熊貓及雪豹，因此大熊貓被稱為「傘護物種」。",
+            aiPrompt: "點解熊貓只食竹？"
+          },
+          {
+            id: "panda_conservation",
+            icon: "🏔️",
+            label: "國家公園保育",
+            pos: [5.4, 2.5, -2.2],
+            tag: "熊貓主題｜生態文明",
+            title: "從「瀕危」降為「易危」的保育奇蹟",
+            body: "中國政府在 2021 年正式設立「大熊貓國家公園」，跨四川、陝西、甘肅三省，打通原本分散的棲息地走廊，讓不同種群的野生大熊貓能夠交流繁衍。目前野生大熊貓數量已回升至接近 1,900 隻。",
+            fact: "🏆 國際肯定：世界自然保護聯盟（IUCN）已將大熊貓的受威脅等級由「瀕危」下調為「易危」，成為全球野生動物保育的成功典範。",
+            aiPrompt: "大熊貓仲係瀕危物種嗎？"
+          },
+          {
+            id: "panda_diplomacy",
+            icon: "🌏",
+            label: "熊貓與香港情緣",
+            pos: [0.4, 1.5, 4.8],
+            tag: "熊貓主題｜文化交流",
+            title: "和平使者與香港的熊貓家族",
+            body: "大熊貓是中國向世界傳遞友誼的和平使者。自 1999 年起，中央政府多次向香港贈送大熊貓，包括安安、佳佳、盈盈、樂樂，以及 2024 年來港的新成員安安和可可；盈盈更在港誕下龍鳳胎，深受市民喜愛。",
+            fact: "💡 國民教育連繫：透過關注大熊貓保育，我們可以認識國家在生態文明建設及人與自然和諧共生方面的努力。",
+            aiPrompt: "咩係熊貓外交？"
+          }
+        ]
+      },
+      qin: {
+        name: "秦朝兵馬俑",
+        hint: "💡 拖曳環視秦始皇陵一號坑・點擊 3D 將軍俑啟動全息掃描，或點擊熱點探索歷史！",
+        persona: "⚔️ 秦朝工匠大師 AI",
+        welcomeMsg: "在下乃大秦少府工匠！歡迎來到秦始皇陵兵馬俑坑。想知道兵馬俑點解「千人千面」、原本係咩顏色，或者秦朝點樣統一六國，隨便問我啦！",
+        quickQuestions: ["兵馬俑原本係彩色㗎？", "點解每個兵馬俑樣都唔同？", "秦朝武器點解二千年唔生鏽？", "秦始皇有咩重要貢獻？"],
+        hotspots: [
+          {
+            id: "qin_general",
+            icon: "⚔️",
+            label: "高級軍吏俑",
+            pos: [0, 2.5, -4.5],
+            tag: "秦朝主題｜千人千面",
+            title: "威風凜凜的「將軍俑」",
+            body: "目前出土的數千件兵馬俑中，級別最高的「將軍俑」不足十件，極為珍貴。他們身材魁梧（高約 1.9 米），頭戴雙卷尾鶡冠，身披魚鱗甲並繫有彩帶蝴蝶結，雙手交疊按劍，展現運籌帷幄的大將風範。",
+            fact: "🎨 雕塑藝術：每個兵馬俑的臉型、眉眼、鬍鬚甚至髮髻都獨一無二，真正做到「千人千面」，反映秦代極高超的寫實雕塑水準。",
+            aiPrompt: "點解每個兵馬俑樣都唔同？"
+          },
+          {
+            id: "qin_weapons",
+            icon: "🛡️",
+            label: "秦軍軍陣與兵器",
+            pos: [-5.2, 2.2, -2.5],
+            tag: "秦朝主題｜科技與制度",
+            title: "兩千年前的「標準化生產」",
+            body: "兵馬俑坑出土了數萬件青銅兵器，包括劍、戈、矛及弩機。考古學家發現秦軍箭鏃的三個棱面誤差不到 0.2 毫米，不同弩機的零件甚至可以互換，證明秦朝已掌握先進的標準化流水線製造技術。",
+            fact: "🔍 品質監管「物勒工名」：秦朝法律規定工匠必須在兵器與陶俑上刻上自己的名字，一旦出現品質問題即可追責，堪稱古代的 ISO 品質管理制度！",
+            aiPrompt: "秦朝武器點解二千年唔生鏽？"
+          },
+          {
+            id: "qin_color",
+            icon: "🏺",
+            label: "彩繪與考古保育",
+            pos: [5.2, 2.2, -2.5],
+            tag: "秦朝主題｜文化遺產",
+            title: "消失的繽紛色彩：秦俑原貌之謎",
+            body: "今天我們看到的兵馬俑呈灰褐色，但兩千多年前它們其實全身塗滿鮮豔的朱紅、粉綠、天藍及珍貴的「中國紫」（漢紫）顏料！可惜埋藏地下兩千年後，彩繪層接觸到乾燥空氣會在幾分鐘內捲曲剝落。",
+            fact: "🧪 現代科技保育：中國考古專家研發出保濕與抗皺加固技術，並配合 3D 掃描與 AI 復原，讓世人重新看見兵馬俑當年的輝煌色彩。",
+            aiPrompt: "兵馬俑原本係彩色㗎？"
+          },
+          {
+            id: "qin_empire",
+            icon: "🏯",
+            label: "大一統與長城",
+            pos: [0, 2.0, 4.8],
+            tag: "秦朝主題｜中國歷史",
+            title: "中國歷史上第一個大一統帝國",
+            body: "公元前 221 年，秦王嬴政統一六國，建立秦朝並稱「始皇帝」。為鞏固國家統一，秦朝推行「書同文」（統一小篆）、「車同軌」、統一貨幣與度量衡，並修築萬里長城抵禦北方遊牧民族，深遠影響往後二千多年中華文明。",
+            fact: "🌍 世界第八大奇蹟：秦始皇陵及兵馬俑坑於 1987 年列入聯合國教科文組織《世界遺產名錄》，是中華民族珍貴的歷史見證。",
+            aiPrompt: "秦始皇有咩重要貢獻？"
+          }
+        ]
+      }
+    };
+
+    const AI_KB = {
+      panda: [
+        { keys: ["食竹", "吃竹", "竹子", "飲食", "肉"], reply: "大熊貓祖先其實係食肉動物！但因為基因突變令佢哋品嚐唔到肉嘅鮮味，加上高山竹林食物充足、競爭少，所以慢慢演化成以竹為主食。因為竹纖維多、營養少，熊貓每日要花超過 12 至 14 個鐘食竹先夠能量！" },
+        { keys: ["手指", "拇指", "爪", "六隻"], reply: "大熊貓每隻前掌都有 5 隻真手指，再加 1 隻由腕骨演化出嚟嘅「偽拇指」，總共好似 6 隻手指咁！呢隻偽拇指可以同其他手指對握，幫佢哋好似用筷子咁靈活咁揸實竹竿剝皮食。" },
+        { keys: ["瀕危", "易危", "保育", "數量", "公園"], reply: "好消息！經過中國幾十年嘅努力（包括建立大熊貓國家公園、保護竹林同人工繁育野放），野生大熊貓數量已經增加到接近 1,900 隻，世界自然保護聯盟（IUCN）已經將佢由「瀕危」降級為「易危」喇！" },
+        { keys: ["外交", "香港", "盈盈", "安安", "世界"], reply: "「熊貓外交」係中國用大熊貓作為友誼使者，同世界各國開展科研保育合作嘅文化交流。香港都同熊貓好有緣，中央先後贈送過安安、佳佳、盈盈、樂樂，同埋新成員安安、可可，盈盈仲喺香港生咗一對可愛龍鳳胎添！" },
+        { keys: ["黑白", "顏色", "毛色"], reply: "熊貓嘅黑白毛色其實係大自然嘅保護色！白色身體可以融入雪地，黑色四肢就隱藏喺陰暗樹影下；至於黑眼圈，科學家相信係用嚟互相辨認身分，同時令對手覺得自己隻眼好大、好有威懾力！" }
+      ],
+      qin: [
+        { keys: ["彩色", "顏色", "彩繪", "中國紫"], reply: "冇錯！兵馬俑原本係色彩非常鮮豔嘅，有朱紅、翠綠、天藍，仲有古代罕見嘅人工合成顏料「中國紫」！不過佢哋喺地底埋咗二千幾年，一掘出嚟接觸到乾燥空氣，底層生漆會極速脫水剝落，所以考古學家家陣要一邊保濕一邊小心發掘。" },
+        { keys: ["樣", "唔同", "千人千面", "面孔", "將軍"], reply: "秦朝工匠用咗「模製加手塑」嘅方法：先用陶模倒出基本身體同頭部，再由工匠人手細緻雕出唔同嘅五官、鬍鬚、髮型同表情，據講仲係以真實嘅秦軍士兵做藍本，所以先做到震撼世界嘅「千人千面」！" },
+        { keys: ["生鏽", "兵器", "青銅", "劍", "標準化"], reply: "出土嘅秦朝青銅劍依然鋒利光亮，除咗埋藏環境土壤微鹼性、隔絕空氣之外，秦朝青銅合金嘅錫銅比例調配得極之精準！而且當時推行「物勒工名」，工匠要喺兵器刻名負責，確保軍備達到極高標準。" },
+        { keys: ["秦始皇", "貢獻", "統一", "長城", "文字"], reply: "秦始皇嬴政喺公元前 221 年統一六國，建立中國第一個中央集權嘅大一統王朝。佢推行「書同文」（統一文字）、「車同軌」、統一度量衡同貨幣（圓形方孔半兩錢），對促進全國經濟文化交流同中華民族認同有極深遠影響！" },
+        { keys: ["發現", "農民", "西安", "幾多"], reply: "兵馬俑係喺 1974 年由陝西臨潼幾位農民打井抗旱時意外發現嘅！目前三個俑坑估計埋藏超過 8,000 件陶俑同戰馬，被譽為「世界第八大奇蹟」，1987 年成為世界文化遺產。" }
+      ]
+    };
+
+    const QUIZ_DATA = [
+      {
+        q: "1. 大熊貓能靈巧抓握竹子進食，主要是靠牠們前掌上的哪項特殊構造？",
+        options: ["尖銳的利爪", "由腕骨演化而成的「偽拇指」", "帶有吸盤的肉墊", "特別長的無名指"],
+        ans: 1,
+        exp: "大熊貓前掌有五隻真手指及一隻「偽拇指」，能像人類拇指般對握竹竿。"
+      },
+      {
+        q: "2. 經過中國多年的生態保育，世界自然保護聯盟（IUCN）已將大熊貓的受威脅等級調整為？",
+        options: ["極危", "瀕危", "易危", "滅絕"],
+        ans: 2,
+        exp: "由於棲息地保護及大熊貓國家公園等措施見效，大熊貓已從「瀕危」下調為「易危」。"
+      },
+      {
+        q: "3. 秦始皇陵兵馬俑在兩千多年前剛製成時，原本的外觀是怎樣的？",
+        options: ["純灰褐色泥土原色", "全身塗滿朱紅、翠綠、中國紫等鮮豔彩繪", "全數鍍上黃金", "全部漆成純黑色"],
+        ans: 1,
+        exp: "兵馬俑原本色彩斑斕，只是彩繪層在出土接觸乾燥空氣後容易氧化剝落。"
+      },
+      {
+        q: "4. 秦朝規定工匠必須在自己製造的兵器與陶俑上刻下姓名以便追責，這項制度稱為？",
+        options: ["物勒工名", "書同文", "車同軌", "焚書坑儒"],
+        ans: 0,
+        exp: "「物勒工名」是中國古代極早期的品質管理與責任追溯制度。"
+      }
+    ];
+
+    // =========================================================================
+    // 2. 狀態管理與語音系統（iOS Safari 兼容）
+    // =========================================================================
+    let currentSceneKey = "panda";
+    let visitedHotspots = new Set();
+    let voiceLang = "zh-HK"; // zh-HK or zh-CN
+    let isGyroEnabled = false;
+    let isStereoVR = false;
+    let activeCardData = null;
+
+    // Camera Look Angles
+    let lon = -90, lat = 5;
+    let targetLon = -90, targetLat = 5;
+    let isDragging = false;
+    let prevX = 0, prevY = 0;
+    let pointerDownPos = { x: 0, y: 0 };
+
+    // Gyro orientation
+    let gyroAlpha = 0, gyroBeta = 0, gyroGamma = 0;
+    let baseAlpha = null;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) {
+        showToast("此瀏覽器暫不支援語音朗讀");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = voiceLang;
+      utter.rate = 1.02;
+      window.speechSynthesis.speak(utter);
+    }
+
+    // Unlock iOS Audio/TTS on first tap
+    function unlockIOSAudio() {
+      if ("speechSynthesis" in window) {
+        const silent = new SpeechSynthesisUtterance("");
+        window.speechSynthesis.speak(silent);
+      }
+    }
+
+    // =========================================================================
+    // 3. Three.js 3D 場景建構（程序化低多邊形美學，零外部模型延遲）
+    // =========================================================================
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 1.7, 0.1);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = false;
+    container.appendChild(renderer.domElement);
+
+    const pandaGroup = new THREE.Group();
+    const qinGroup = new THREE.Group();
+    scene.add(pandaGroup);
+    scene.add(qinGroup);
+
+    // Interactive 3D Hero Objects & Animation Refs
+    let pandaHero = null;
+    let pandaRightArm = null;
+    let pandaHead = null;
+    let pandaExcitedTimer = 0;
+    let pandaParticles = null;
+
+    let qinGeneralHero = null;
+    let qinScanRing = null;
+    let qinScanTimer = 0;
+    let qinFlames = [];
+    let qinDust = null;
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+    scene.add(ambientLight);
+
+    const mainDirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+    mainDirLight.position.set(8, 16, 8);
+    scene.add(mainDirLight);
+
+    const accentPointLight = new THREE.PointLight(0xa855f7, 1.2, 30);
+    accentPointLight.position.set(-6, 6, -6);
+    scene.add(accentPointLight);
+
+    // --- Build Panda Bamboo Sanctuary ---
+    function buildPandaScene() {
+      // Sky Dome (Gradient texture)
+      const skyCanvas = document.createElement("canvas");
+      skyCanvas.width = 64; skyCanvas.height = 256;
+      const ctx = skyCanvas.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, "#1e1b4b");
+      grad.addColorStop(0.35, "#3b82f6");
+      grad.addColorStop(0.62, "#86efac");
+      grad.addColorStop(1, "#14532d");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 256);
+      const skyTex = new THREE.CanvasTexture(skyCanvas);
+      const sky = new THREE.Mesh(
+        new THREE.SphereGeometry(85, 24, 16),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
+      );
+      pandaGroup.add(sky);
+
+      // Ground
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(65, 36),
+        new THREE.MeshLambertMaterial({ color: 0x2d6a4f })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      pandaGroup.add(ground);
+
+      // Distant Misty Sichuan Mountains
+      const mtnMat = new THREE.MeshLambertMaterial({ color: 0x1b4332 });
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2;
+        const r = 34 + (i % 3) * 6;
+        const h = 10 + (i % 4) * 4.5;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(8 + (i % 3) * 2, h, 6), mtnMat);
+        cone.position.set(Math.cos(angle) * r, h / 2 - 0.5, Math.sin(angle) * r);
+        pandaGroup.add(cone);
+      }
+
+      // Rocky Outcrop for Panda
+      const rockMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 1), rockMat);
+      rock.scale.set(1.5, 0.55, 1.2);
+      rock.position.set(0, 0.45, -4.5);
+      pandaGroup.add(rock);
+
+      // Stream / Pond
+      const water = new THREE.Mesh(
+        new THREE.CircleGeometry(3.2, 24),
+        new THREE.MeshPhongMaterial({ color: 0x38bdf8, shininess: 90, transparent: true, opacity: 0.78 })
+      );
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(4.5, 0.04, -1.5);
+      pandaGroup.add(water);
+
+      // Build Stylized 3D Giant Panda
+      pandaHero = new THREE.Group();
+      pandaHero.position.set(0, 1.05, -4.5);
+      pandaHero.userData = { interactiveType: "panda" };
+
+      const whiteMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      const blackMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+
+      // Torso
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.88, 18, 16), whiteMat);
+      body.scale.set(1, 1.05, 0.92);
+      body.position.y = 0.75;
+      pandaHero.add(body);
+
+      // Black Shoulder Band
+      const chestBand = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.45, 16), blackMat);
+      chestBand.position.y = 1.15;
+      pandaHero.add(chestBand);
+
+      // Head Group
+      pandaHead = new THREE.Group();
+      pandaHead.position.set(0, 1.78, 0.12);
+      const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.65, 18, 16), whiteMat);
+      headMesh.scale.set(1.06, 0.96, 0.98);
+      pandaHead.add(headMesh);
+
+      // Ears
+      const earGeo = new THREE.SphereGeometry(0.22, 12, 12);
+      const leftEar = new THREE.Mesh(earGeo, blackMat);
+      leftEar.position.set(-0.48, 0.5, -0.05);
+      const rightEar = new THREE.Mesh(earGeo, blackMat);
+      rightEar.position.set(0.48, 0.5, -0.05);
+      pandaHead.add(leftEar, rightEar);
+
+      // Eye Patches & Eyes
+      const patchGeo = new THREE.SphereGeometry(0.18, 12, 12);
+      const leftPatch = new THREE.Mesh(patchGeo, blackMat);
+      leftPatch.scale.set(1.1, 1.3, 0.5);
+      leftPatch.position.set(-0.24, 0.08, 0.56);
+      const rightPatch = new THREE.Mesh(patchGeo, blackMat);
+      rightPatch.scale.set(1.1, 1.3, 0.5);
+      rightPatch.position.set(0.24, 0.08, 0.56);
+      pandaHead.add(leftPatch, rightPatch);
+
+      const eyeGeo = new THREE.SphereGeometry(0.05, 8, 8);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const lEye = new THREE.Mesh(eyeGeo, eyeMat); lEye.position.set(-0.22, 0.12, 0.64);
+      const rEye = new THREE.Mesh(eyeGeo, eyeMat); rEye.position.set(0.22, 0.12, 0.64);
+      pandaHead.add(lEye, rEye);
+
+      // Nose
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), blackMat);
+      nose.scale.set(1.3, 0.8, 0.9);
+      nose.position.set(0, -0.08, 0.63);
+      pandaHead.add(nose);
+
+      pandaHero.add(pandaHead);
+
+      // Legs
+      const legGeo = new THREE.SphereGeometry(0.32, 12, 12);
+      const leftLeg = new THREE.Mesh(legGeo, blackMat);
+      leftLeg.scale.set(1, 0.8, 1.3);
+      leftLeg.position.set(-0.55, 0.25, 0.55);
+      const rightLeg = new THREE.Mesh(legGeo, blackMat);
+      rightLeg.scale.set(1, 0.8, 1.3);
+      rightLeg.position.set(0.55, 0.25, 0.55);
+      pandaHero.add(leftLeg, rightLeg);
+
+      // Left Arm
+      const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.85, 12), blackMat);
+      leftArm.position.set(-0.78, 0.95, 0.25);
+      leftArm.rotation.z = 0.45;
+      leftArm.rotation.x = 0.35;
+      pandaHero.add(leftArm);
+
+      // Right Arm (Animated + Holding Bamboo!)
+      pandaRightArm = new THREE.Group();
+      pandaRightArm.position.set(0.72, 1.15, 0.2);
+      const rArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.85, 12), blackMat);
+      rArmMesh.position.set(0.12, -0.25, 0.2);
+      rArmMesh.rotation.z = -0.5;
+      rArmMesh.rotation.x = -0.55;
+      pandaRightArm.add(rArmMesh);
+
+      const snackBamboo = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 1.4, 8),
+        new THREE.MeshLambertMaterial({ color: 0x84cc16 })
+      );
+      snackBamboo.position.set(0.18, -0.1, 0.55);
+      snackBamboo.rotation.z = 0.45;
+      pandaRightArm.add(snackBamboo);
+      pandaHero.add(pandaRightArm);
+
+      // Tag all child meshes for raycasting
+      pandaHero.traverse(obj => { if (obj.isMesh) obj.userData.interactiveType = "panda"; });
+      pandaGroup.add(pandaHero);
+
+      // Bamboo Forest Stalks around 360°
+      const bambooMat = new THREE.MeshLambertMaterial({ color: 0x65a30d });
+      const leafMat = new THREE.MeshLambertMaterial({ color: 0xa3e635 });
+      for (let i = 0; i < 42; i++) {
+        const angle = (i / 42) * Math.PI * 2 + (Math.random() * 0.15);
+        const dist = 6.5 + Math.random() * 14;
+        const height = 5.5 + Math.random() * 6.5;
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, height, 7), bambooMat);
+        stalk.position.set(Math.cos(angle) * dist, height / 2, Math.sin(angle) * dist);
+        stalk.rotation.z = (Math.random() - 0.5) * 0.12;
+        pandaGroup.add(stalk);
+
+        // Leaf cluster near top
+        const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.6, 5), leafMat);
+        leaves.position.set(stalk.position.x, height - 0.6, stalk.position.z);
+        pandaGroup.add(leaves);
+      }
+
+      // Floating Glowing Forest Particles
+      const pGeo = new THREE.BufferGeometry();
+      const pCount = 90;
+      const pPos = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * 26;
+        pPos[i * 3 + 1] = 0.5 + Math.random() * 7;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * 26;
+      }
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      pandaParticles = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({ color: 0xd9f99d, size: 0.16, transparent: true, opacity: 0.85 })
+      );
+      pandaGroup.add(pandaParticles);
+    }
+
+    // --- Helper: Create a Stylized 3D Terracotta Warrior ---
+    function createTerracottaWarrior(isGeneral = false) {
+      const group = new THREE.Group();
+      const clayMat = new THREE.MeshLambertMaterial({ color: isGeneral ? 0xb45309 : 0x9a6b4c });
+      const armorMat = new THREE.MeshLambertMaterial({ color: isGeneral ? 0x78350f : 0x7c543a });
+      const accentMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+
+      // Pedestal
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.95), new THREE.MeshLambertMaterial({ color: 0x57534e }));
+      base.position.y = 0.08;
+      group.add(base);
+
+      // Legs / Lower Robe
+      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.05, 10), clayMat);
+      robe.position.y = 0.68;
+      group.add(robe);
+
+      // Armored Torso
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.82, 0.42), armorMat);
+      torso.position.y = 1.52;
+      group.add(torso);
+
+      // Shoulder Pads
+      const shGeo = new THREE.BoxGeometry(0.24, 0.28, 0.44);
+      const lSh = new THREE.Mesh(shGeo, armorMat); lSh.position.set(-0.44, 1.78, 0);
+      const rSh = new THREE.Mesh(shGeo, armorMat); rSh.position.set(0.44, 1.78, 0);
+      group.add(lSh, rSh);
+
+      // Arms
+      const armGeo = new THREE.CylinderGeometry(0.11, 0.1, 0.72, 8);
+      const lArm = new THREE.Mesh(armGeo, clayMat); lArm.position.set(-0.44, 1.38, 0.15); lArm.rotation.x = -0.35;
+      const rArm = new THREE.Mesh(armGeo, clayMat); rArm.position.set(0.44, 1.38, 0.15); rArm.rotation.x = -0.35;
+      group.add(lArm, rArm);
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), clayMat);
+      head.scale.set(0.92, 1.15, 0.95);
+      head.position.y = 2.18;
+      group.add(head);
+
+      // Headdress (General He-guan vs Soldier Topknot)
+      if (isGeneral) {
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.24), accentMat);
+        crown.position.set(0, 2.44, -0.02);
+        group.add(crown);
+        // Bronze Sword in front
+        const sword = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.15, 6), new THREE.MeshPhongMaterial({ color: 0xfbbf24, shininess: 80 }));
+        sword.position.set(0, 1.05, 0.34);
+        group.add(sword);
+      } else {
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), clayMat);
+        bun.position.set(0.08, 2.42, -0.05);
+        group.add(bun);
+      }
+
+      return group;
+    }
+
+    // --- Build Qin Dynasty Terracotta Pit ---
+    function buildQinScene() {
+      // Mystical Purple-Gold Twilight Sky (matching poster aesthetic)
+      const skyCanvas = document.createElement("canvas");
+      skyCanvas.width = 64; skyCanvas.height = 256;
+      const ctx = skyCanvas.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, "#1e1b4b");
+      grad.addColorStop(0.45, "#581c87");
+      grad.addColorStop(0.72, "#9a3412");
+      grad.addColorStop(1, "#292524");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 256);
+      const skyTex = new THREE.CanvasTexture(skyCanvas);
+      const sky = new THREE.Mesh(
+        new THREE.SphereGeometry(85, 24, 16),
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide })
+      );
+      qinGroup.add(sky);
+
+      // Rammed-Earth Floor
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(65, 36),
+        new THREE.MeshLambertMaterial({ color: 0x44403c })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      qinGroup.add(floor);
+
+      // Ancient Great Wall / Palace Ramparts Ring in Background
+      const wallMat = new THREE.MeshLambertMaterial({ color: 0x57534e });
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2;
+        const r = 24;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(9.8, 5.2, 1.8), wallMat);
+        seg.position.set(Math.cos(angle) * r, 2.6, Math.sin(angle) * r);
+        seg.lookAt(0, 2.6, 0);
+        qinGroup.add(seg);
+
+        // Watchtower every 4 segments
+        if (i % 4 === 0) {
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(4.2, 8.5, 4.2), wallMat);
+          tower.position.set(Math.cos(angle) * r, 4.25, Math.sin(angle) * r);
+          qinGroup.add(tower);
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.2, 4), new THREE.MeshLambertMaterial({ color: 0x312e81 }));
+          roof.position.set(Math.cos(angle) * r, 9.6, Math.sin(angle) * r);
+          roof.rotation.y = Math.PI / 4;
+          qinGroup.add(roof);
+        }
+      }
+
+      // Hero General Terracotta Warrior (Interactive)
+      qinGeneralHero = createTerracottaWarrior(true);
+      qinGeneralHero.position.set(0, 0, -4.5);
+      qinGeneralHero.scale.set(1.18, 1.18, 1.18);
+      qinGeneralHero.traverse(obj => { if (obj.isMesh) obj.userData.interactiveType = "qin_general"; });
+      qinGroup.add(qinGeneralHero);
+
+      // Holographic Scan Ring for General Interaction
+      qinScanRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.04, 10, 32),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 })
+      );
+      qinScanRing.rotation.x = Math.PI / 2;
+      qinScanRing.position.set(0, 0.2, -4.5);
+      qinGroup.add(qinScanRing);
+
+      // Formation of Soldiers behind & around
+      const formationCoords = [
+        [-2.8, -6.8], [0, -7.2], [2.8, -6.8],
+        [-5.2, -5.5], [5.2, -5.5],
+        [-3.2, -9.8], [0, -10.2], [3.2, -9.8],
+        [-6.5, -2.5], [6.5, -2.5],
+        [-3.5, 6.2], [3.5, 6.2]
+      ];
+      formationCoords.forEach(([x, z]) => {
+        const soldier = createTerracottaWarrior(false);
+        soldier.position.set(x, 0, z);
+        soldier.lookAt(0, 0, 0);
+        qinGroup.add(soldier);
+      });
+
+      // Ancient Bronze Braziers with Flickering Flames
+      const brazierCoords = [[-2.6, -3.5], [2.6, -3.5], [-4.5, 3.2], [4.5, 3.2]];
+      brazierCoords.forEach(([x, z]) => {
+        const stand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35, 0.22, 1.3, 8),
+          new THREE.MeshLambertMaterial({ color: 0x292524 })
+        );
+        stand.position.set(x, 0.65, z);
+        qinGroup.add(stand);
+
+        const flame = new THREE.Mesh(
+          new THREE.ConeGeometry(0.28, 0.7, 6),
+          new THREE.MeshBasicMaterial({ color: 0xf97316 })
+        );
+        flame.position.set(x, 1.55, z);
+        qinGroup.add(flame);
+        qinFlames.push(flame);
+      });
+
+      // Golden Ancient Dust Motes
+      const dGeo = new THREE.BufferGeometry();
+      const dCount = 100;
+      const dPos = new Float32Array(dCount * 3);
+      for (let i = 0; i < dCount; i++) {
+        dPos[i * 3] = (Math.random() - 0.5) * 24;
+        dPos[i * 3 + 1] = 0.5 + Math.random() * 7;
+        dPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
+      }
+      dGeo.setAttribute("position", new THREE.BufferAttribute(dPos, 3));
+      qinDust = new THREE.Points(
+        dGeo,
+        new THREE.PointsMaterial({ color: 0xfbbf24, size: 0.14, transparent: true, opacity: 0.75 })
+      );
+      qinGroup.add(qinDust);
+    }
+
+    buildPandaScene();
+    buildQinScene();
+
+    // =========================================================================
+    // 4. 場景切換與 3D 互動熱點投影
+    // =========================================================================
+    const hotspotsLayer = document.getElementById("hotspots-layer");
+    let currentHotspotElements = [];
+
+    function renderHotspotsDOM() {
+      hotspotsLayer.innerHTML = "";
+      currentHotspotElements = [];
+      const list = SCENE_DATA[currentSceneKey].hotspots;
+
+      list.forEach(item => {
+        const el = document.createElement("div");
+        el.className = "hotspot-pin" +
+          (currentSceneKey === "qin" ? " qin-theme" : "") +
+          (visitedHotspots.has(item.id) ? " visited" : "");
+        el.innerHTML = `<span class="hotspot-dot">${item.icon}</span><span>${item.label}</span>`;
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openHotspotModal(item);
+        });
+        hotspotsLayer.appendChild(el);
+        currentHotspotElements.push({ el, pos: new THREE.Vector3(...item.pos), item });
+      });
+    }
+
+    function switchScene(key) {
+      currentSceneKey = key;
+      pandaGroup.visible = (key === "panda");
+      qinGroup.visible = (key === "qin");
+
+      // Adjust lighting mood
+      if (key === "panda") {
+        ambientLight.intensity = 0.78;
+        accentPointLight.color.setHex(0x86efac);
+      } else {
+        ambientLight.intensity = 0.62;
+        accentPointLight.color.setHex(0xf59e0b);
+      }
+
+      // Reset camera gently towards hero object
+      targetLon = -90;
+      targetLat = 4;
+
+      // Update UI Buttons
+      document.getElementById("btn-scene-panda").className = "scene-btn" + (key === "panda" ? " active-panda" : "");
+      document.getElementById("btn-scene-qin").className = "scene-btn" + (key === "qin" ? " active-qin" : "");
+      document.getElementById("hint-chip").textContent = SCENE_DATA[key].hint;
+
+      renderHotspotsDOM();
+      resetAIChatForScene();
+      showToast(key === "panda" ? "已切換至：🐼 四川熊貓竹林" : "已切換至：⚔️ 秦朝兵馬俑坑");
+    }
+
+    function updateProgressUI() {
+      document.getElementById("progress-pill").textContent = `探索 ${visitedHotspots.size}/8`;
+    }
+
+    function openHotspotModal(item) {
+      activeCardData = item;
+      visitedHotspots.add(item.id);
+      updateProgressUI();
+      renderHotspotsDOM();
+
+      const tagEl = document.getElementById("modal-tag");
+      tagEl.textContent = item.tag;
+      tagEl.className = "card-tag" + (currentSceneKey === "qin" ? " qin" : "");
+
+      document.getElementById("modal-title").textContent = item.title;
+      document.getElementById("modal-body").textContent = item.body;
+
+      const factEl = document.getElementById("modal-fact");
+      factEl.textContent = item.fact;
+      factEl.className = "fact-box" + (currentSceneKey === "qin" ? " qin" : "");
+
+      document.getElementById("info-modal").classList.add("open");
+    }
+
+    // =========================================================================
+    // 5. 觸控拖曳、點擊 3D 模型（Raycaster）與陀螺儀控制
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function handle3DTap(clientX, clientY) {
+      pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+
+      const targetGroup = currentSceneKey === "panda" ? pandaGroup : qinGroup;
+      const hits = raycaster.intersectObjects(targetGroup.children, true);
+      for (const h of hits) {
+        const type = h.object.userData.interactiveType;
+        if (type === "panda") {
+          pandaExcitedTimer = 2.6;
+          showToast("🐼 大熊貓開心地向你揮手吃竹子！");
+          speakText("大熊貓正在向你打招呼！牠每天要吃超過十四小時竹子呢。");
+          return;
+        }
+        if (type === "qin_general") {
+          qinScanTimer = 2.8;
+          showToast("⚔️ 啟動將軍俑 AI 全息掃描：高約 1.9 米，身穿魚鱗甲！");
+          speakText("已掃描高級軍吏俑。他頭戴鶡冠、身披魚鱗甲，是秦軍陣中的核心指揮官。");
+          return;
+        }
+      }
+    }
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging || isGyroEnabled) return;
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      targetLon -= dx * 0.22;
+      targetLat = Math.max(-45, Math.min(55, targetLat + dy * 0.18));
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist < 8 && e.target === renderer.domElement) {
+        handle3DTap(e.clientX, e.clientY);
+      }
+    });
+
+    // Gyroscope Handler (iOS 13+ permission compatible)
+    function onDeviceOrientation(e) {
+      if (!isGyroEnabled || e.alpha === null) return;
+      if (baseAlpha === null) baseAlpha = e.alpha;
+      gyroAlpha = e.alpha - baseAlpha;
+      gyroBeta = e.beta || 0;
+      targetLon = -90 - gyroAlpha;
+      targetLat = Math.max(-45, Math.min(55, (gyroBeta - 75) * 0.75));
+    }
+
+    async function toggleGyro() {
+      const btn = document.getElementById("btn-gyro");
+      if (isGyroEnabled) {
+        isGyroEnabled = false;
+        window.removeEventListener("deviceorientation", onDeviceOrientation);
+        btn.classList.remove("active");
+        showToast("已關閉陀螺儀體感，改用手指拖曳");
+        return;
+      }
+
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res !== "granted") {
+            showToast("請允許瀏覽器存取動作與方向權限");
+            return;
+          }
+        } catch (err) {
+          showToast("陀螺儀需要透過 HTTPS 網址（如 GitHub Pages）開啟");
+          return;
+        }
+      }
+
+      baseAlpha = null;
+      isGyroEnabled = true;
+      window.addEventListener("deviceorientation", onDeviceOrientation);
+      btn.classList.add("active");
+      showToast("📱 已開啟陀螺儀體感！轉動手機/iPad 即可環視");
+    }
+
+    // =========================================================================
+    // 6. AI 導賞員互動邏輯
+    // =========================================================================
+    const aiMessagesEl = document.getElementById("ai-messages");
+    const quickChipsEl = document.getElementById("quick-chips");
+
+    function appendAIMsg(text, role) {
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      aiMessagesEl.appendChild(div);
+      aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+    }
+
+    function resetAIChatForScene() {
+      const data = SCENE_DATA[currentSceneKey];
+      document.getElementById("ai-persona-title").textContent = data.persona;
+      aiMessagesEl.innerHTML = "";
+      appendAIMsg(data.welcomeMsg, "bot");
+
+      quickChipsEl.innerHTML = "";
+      data.quickQuestions.forEach(q => {
+        const chip = document.createElement("button");
+        chip.className = "chip";
+        chip.textContent = q;
+        chip.addEventListener("click", () => handleUserQuestion(q));
+        quickChipsEl.appendChild(chip);
+      });
+    }
+
+    function getSmartAIReply(question) {
+      const kb = AI_KB[currentSceneKey];
+      for (const entry of kb) {
+        if (entry.keys.some(k => question.includes(k))) {
+          return entry.reply;
+        }
+      }
+      if (currentSceneKey === "panda") {
+        return "呢個問題好有趣！大熊貓係中國獨有嘅國寶，主要生活喺四川高山竹林。你可以試下問我關於「熊貓點解食竹」、「偽拇指」、「國家公園保育」或者「熊貓外交」嘅知識，或者直接點擊場景入面嘅發光熱點探索！";
+      } else {
+        return "好問題！秦始皇陵兵馬俑展現咗兩千多年前秦朝強大嘅軍力同精湛工藝。你可以試下問我「兵馬俑原本係咩顏色」、「點解千人千面」、「兵器防鏽秘密」或者「秦始皇統一六國」嘅故事！";
+      }
+    }
+
+    function handleUserQuestion(q) {
+      const trimmed = q.trim();
+      if (!trimmed) return;
+      appendAIMsg(trimmed, "user");
+      setTimeout(() => {
+        const reply = getSmartAIReply(trimmed);
+        appendAIMsg(reply, "bot");
+        speakText(reply);
+      }, 320);
+    }
+
+    // =========================================================================
+    // 7. 文化挑戰小測驗
+    // =========================================================================
+    let quizIndex = 0;
+    let quizScore = 0;
+
+    function renderQuizQuestion() {
+      const container = document.getElementById("quiz-content");
+      if (quizIndex >= QUIZ_DATA.length) {
+        container.innerHTML = `
+          <div style="text-align:center; padding: 12px 0;">
+            <div style="font-size:48px; margin-bottom:8px;">${quizScore >= 3 ? "🏆" : "🌟"}</div>
+            <h3 style="margin:0 0 8px; font-size:22px;">挑戰完成！得分：${quizScore} / ${QUIZ_DATA.length}</h3>
+            <p style="color:#cbd5e1; font-size:14px; line-height:1.6;">
+              ${quizScore === 4 ? "太厲害了！你已成為中華文化與歷史探索達人！" : "表現不錯！可以回到 3D 場景多點擊幾個熱點再挑戰滿分。"}
+            </p>
+            <p style="font-size:12.5px; color:#a3e635;">已探索場景熱點：${visitedHotspots.size} / 8</p>
+            <button class="start-btn" style="margin-top:12px;" id="restart-quiz-btn">🔄 再玩一次</button>
+          </div>
+        `;
+        document.getElementById("restart-quiz-btn").addEventListener("click", () => {
+          quizIndex = 0; quizScore = 0; renderQuizQuestion();
+        });
+        return;
+      }
+
+      const item = QUIZ_DATA[quizIndex];
+      container.innerHTML = `
+        <p style="font-size:15.5px; font-weight:700; line-height:1.5; margin-top:4px;">${item.q}</p>
+        <div id="quiz-options"></div>
+        <div id="quiz-feedback" style="margin-top:12px; font-size:13.5px; color:#cbd5e1; min-height:20px;"></div>
+      `;
+
+      const optsDiv = document.getElementById("quiz-options");
+      let answered = false;
+
+      item.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "quiz-option";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => {
+          if (answered) return;
+          answered = true;
+          const allBtns = optsDiv.querySelectorAll(".quiz-option");
+          if (idx === item.ans) {
+            btn.classList.add("correct");
+            quizScore++;
+            document.getElementById("quiz-feedback").innerHTML = `✅ <b>答對了！</b>${item.exp}`;
+          } else {
+            btn.classList.add("wrong");
+            allBtns[item.ans].classList.add("correct");
+            document.getElementById("quiz-feedback").innerHTML = `❌ <b>再接再厲！</b>${item.exp}`;
+          }
+          const nextBtn = document.createElement("button");
+          nextBtn.className = "start-btn";
+          nextBtn.style.marginTop = "12px";
+          nextBtn.textContent = quizIndex < QUIZ_DATA.length - 1 ? "下一題 ➡️" : "查看成績 🏆";
+          nextBtn.addEventListener("click", () => { quizIndex++; renderQuizQuestion(); });
+          document.getElementById("quiz-feedback").appendChild(nextBtn);
+        });
+        optsDiv.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 8. UI 事件綁定
+    // =========================================================================
+    document.getElementById("start-experience-btn").addEventListener("click", () => {
+      unlockIOSAudio();
+      document.getElementById("splash-screen").style.display = "none";
+      switchScene("panda");
+    });
+
+    document.getElementById("btn-scene-panda").addEventListener("click", () => switchScene("panda"));
+    document.getElementById("btn-scene-qin").addEventListener("click", () => switchScene("qin"));
+    document.getElementById("btn-gyro").addEventListener("click", toggleGyro);
+
+    document.getElementById("btn-stereo").addEventListener("click", () => {
+      isStereoVR = !isStereoVR;
+      document.getElementById("btn-stereo").classList.toggle("active", isStereoVR);
+      document.getElementById("vr-divider").style.display = isStereoVR ? "block" : "none";
+      hotspotsLayer.style.display = isStereoVR ? "none" : "block";
+      showToast(isStereoVR ? "🥽 已開啟雙眼 VR 眼鏡模式（請橫向放置手機）" : "已返回單螢幕互動模式");
+    });
+
+    document.getElementById("btn-lang").addEventListener("click", () => {
+      voiceLang = (voiceLang === "zh-HK") ? "zh-CN" : "zh-HK";
+      document.getElementById("lang-label").textContent = (voiceLang === "zh-HK") ? "粵語" : "普通話";
+      showToast(voiceLang === "zh-HK" ? "🔊 語音已切換為粵語" : "🔊 語音已切換為普通話");
+    });
+
+    document.getElementById("btn-fullscreen").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => showToast("iOS Safari 可按分享→加入主畫面體驗全螢幕"));
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    document.getElementById("close-info-modal").addEventListener("click", () => {
+      window.speechSynthesis?.cancel();
+      document.getElementById("info-modal").classList.remove("open");
+    });
+
+    document.getElementById("btn-speak-card").addEventListener("click", () => {
+      if (!activeCardData) return;
+      speakText(`${activeCardData.title}。${activeCardData.body} ${activeCardData.fact}`);
+    });
+
+    document.getElementById("btn-ask-ai-topic").addEventListener("click", () => {
+      document.getElementById("info-modal").classList.remove("open");
+      document.getElementById("ai-drawer").classList.add("open");
+      if (activeCardData?.aiPrompt) {
+        handleUserQuestion(activeCardData.aiPrompt);
+      }
+    });
+
+    document.getElementById("btn-open-ai").addEventListener("click", () => {
+      document.getElementById("ai-drawer").classList.toggle("open");
+    });
+    document.getElementById("close-ai-drawer").addEventListener("click", () => {
+      document.getElementById("ai-drawer").classList.remove("open");
+    });
+
+    const aiInput = document.getElementById("ai-input");
+    document.getElementById("ai-send").addEventListener("click", () => {
+      handleUserQuestion(aiInput.value);
+      aiInput.value = "";
+    });
+    aiInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        handleUserQuestion(aiInput.value);
+        aiInput.value = "";
+      }
+    });
+
+    document.getElementById("btn-open-quiz").addEventListener("click", () => {
+      quizIndex = 0; quizScore = 0;
+      renderQuizQuestion();
+      document.getElementById("quiz-modal").classList.add("open");
+    });
+    document.getElementById("close-quiz-modal").addEventListener("click", () => {
+      document.getElementById("quiz-modal").classList.remove("open");
+    });
+
+    // =========================================================================
+    // 9. 動畫與渲染迴圈（支援單螢幕 + 雙眼立體 VR 分屏）
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const projVec = new THREE.Vector3();
+
+    function updateHotspotsProjection() {
+      if (isStereoVR) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      currentHotspotElements.forEach(({ el, pos }) => {
+        projVec.copy(pos).project(camera);
+        if (projVec.z > 1) {
+          el.style.display = "none";
+        } else {
+          const x = (projVec.x * 0.5 + 0.5) * w;
+          const y = (-projVec.y * 0.5 + 0.5) * h;
+          el.style.display = "flex";
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+        }
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const t = clock.getElapsedTime();
+
+      // Smooth camera damping
+      lon += (targetLon - lon) * 0.12;
+      lat += (targetLat - lat) * 0.12;
+
+      const phi = THREE.MathUtils.degToRad(90 - lat);
+      const theta = THREE.MathUtils.degToRad(lon);
+      const lookTarget = new THREE.Vector3(
+        Math.sin(phi) * Math.cos(theta),
+        Math.cos(phi) + 1.7,
+        Math.sin(phi) * Math.sin(theta)
+      );
+
+      // Scene Animations
+      if (currentSceneKey === "panda" && pandaHero) {
+        pandaHead.rotation.y = Math.sin(t * 1.4) * 0.18;
+        pandaHead.rotation.z = Math.sin(t * 0.9) * 0.06;
+        if (pandaExcitedTimer > 0) {
+          pandaExcitedTimer -= dt;
+          pandaRightArm.rotation.z = -0.3 + Math.sin(t * 14) * 0.55;
+          pandaHero.position.y = 1.05 + Math.abs(Math.sin(t * 8)) * 0.18;
+        } else {
+          pandaRightArm.rotation.z = Math.sin(t * 2.2) * 0.12;
+          pandaHero.position.y = 1.05;
+        }
+        if (pandaParticles) pandaParticles.rotation.y = t * 0.04;
+      }
+
+      if (currentSceneKey === "qin") {
+        qinFlames.forEach((f, idx) => {
+          f.scale.y = 0.85 + Math.sin(t * 10 + idx * 2) * 0.22;
+          f.scale.x = 0.9 + Math.cos(t * 8 + idx) * 0.12;
+        });
+        if (qinScanTimer > 0) {
+          qinScanTimer -= dt;
+          qinScanRing.material.opacity = 0.85;
+          qinScanRing.position.y = 0.2 + ((2.8 - qinScanTimer) % 1.4) * 2.1;
+        } else {
+          qinScanRing.material.opacity = 0;
+        }
+        if (qinDust) qinDust.rotation.y = -t * 0.03;
+      }
+
+      // Render (Normal vs Dual-Eye Stereo VR)
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      if (!isStereoVR) {
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, w, h);
+        camera.aspect = w / h;
+        camera.position.set(0, 1.7, 0.1);
+        camera.lookAt(lookTarget);
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+        updateHotspotsProjection();
+      } else {
+        renderer.setScissorTest(true);
+        const halfW = Math.floor(w / 2);
+        camera.aspect = halfW / h;
+        camera.updateProjectionMatrix();
+
+        // Left Eye
+        renderer.setViewport(0, 0, halfW, h);
+        renderer.setScissor(0, 0, halfW, h);
+        camera.position.set(-0.06, 1.7, 0.1);
+        camera.lookAt(lookTarget);
+        renderer.render(scene, camera);
+
+        // Right Eye
+        renderer.setViewport(halfW, 0, halfW, h);
+        renderer.setScissor(halfW, 0, halfW, h);
+        camera.position.set(0.06, 1.7, 0.1);
+        camera.lookAt(lookTarget);
+        renderer.render(scene, camera);
+      }
+    }
+
+    window.addEventListener("resize", () => {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Initial scene setup (behind splash screen)
+    pandaGroup.visible = true;
+    qinGroup.visible = false;
+    animate();
+  </script>
+</body>
+</html>
